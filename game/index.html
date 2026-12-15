@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Harborlight: an offline spot-the-difference game across three hand-drawn harbors.">
 <title>Harborlight — Spot the Difference</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -33,12 +35,12 @@
   <span>Remaining <b id="remain">7</b></span>
   <span>Time <b id="time">0:00</b></span>
   <span>Mistakes <b id="mistakes">0</b></span>
-  <button id="hintBtn">Hint (H)</button>
-  <button id="nextBtn" disabled>Next harbor →</button>
+  <button id="hintBtn" aria-label="Show a hint for one unfound difference">Hint (H)</button>
+  <button id="nextBtn" disabled aria-label="Go to the next harbor level">Next harbor →</button>
 </div>
 <div id="boards">
-  <div class="board"><canvas id="left" width="560" height="420"></canvas></div>
-  <div class="board"><canvas id="right" width="560" height="420"></canvas></div>
+  <div class="board"><canvas id="left" width="560" height="420" aria-label="Original harbor picture"></canvas></div>
+  <div class="board"><canvas id="right" width="560" height="420" aria-label="Changed harbor picture"></canvas></div>
 </div>
 <div id="msg">Click a difference on either picture.</div>
 <div class="keys">Keyboard: H = hint · N = next level · R = restart level</div>
