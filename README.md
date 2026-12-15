@@ -1,30 +1,34 @@
-# Harborlight — Spot the Difference
+# Harborlight Spot the Difference
 
 [![make.fun bounty](https://make.fun/badge/best-spot-the-difference-game-20261215-0400.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
 [![rank](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/Genxyng/harborlight-spot-the-difference/rank.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
 [![reward](https://make.fun/badge/best-spot-the-difference-game-20261215-0400/Genxyng/harborlight-spot-the-difference/reward.svg)](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
 
-A complete, original spot-the-difference game that plays offline in a desktop
-browser from static files. Open `game/index.html` — no network, no build step.
+Harborlight is an original spot-the-difference game that runs offline in a
+desktop browser from static files. Just open `game/index.html`. There is no
+network request and nothing to build first.
 
-Three hand-drawn harbor scenes (Dawn Harbor, Noon Market Pier, Dusk
-Lighthouse), each rendered from canvas primitives, with seven differences per
-level: sun size, a missing sail, a dark lamp, a vanished gull, flag color,
-missing crates, a lit window, awning stripes, a renamed sign, a missing cat,
-a lighthouse beam, an extra star, and more.
+You get three hand-drawn harbor scenes. Dawn Harbor comes first, then Noon
+Market Pier, and Dusk Lighthouse last. Every scene is rendered from canvas
+primitives and hides seven differences. A sun changes size. A sail goes
+missing. Somewhere a lamp goes dark, a gull vanishes, and a flag changes
+color. You will also run into missing crates, a lit window, awning stripes, a
+renamed sign, a missing cat, a lighthouse beam, an extra star, and more.
 
-Features: click either picture, red ring markers on found differences, a
-found/remaining counter, timer, mistake counter, a pulsing hint ring,
-WebAudio chimes, keyboard shortcuts (H hint, N next, R restart), and a win
-state per harbor.
+Click either picture when you spot something. Found differences get a red
+ring, and the counter keeps track of how many you have found and how many are
+left. There is a timer too, plus a mistake counter for wrong clicks. Stuck?
+The hint ring pulses around one difference you have not found yet, and small
+WebAudio chimes answer your clicks. The H key asks for a hint, N moves to the
+next harbor, and R restarts the level. Clear all seven in a harbor and the
+game tells you that harbor is done.
 
-How to play: compare the two harbor pictures and click each difference you
-spot in either one. Find all seven to clear the level, then move on to the
-next harbor. Wrong clicks add to the mistake counter, and the hint ring
-pulses around one difference you have not found yet.
+That is really all there is to playing it. Compare the two pictures, click
+each change you find in either one, and finish the level before moving on to
+the next harbor.
 
-Entry for the make.fun bounty
-["Make the best spot the difference game"](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400)
-(free to enter, $100 USDC, 50 places paid, ends 16 Dec 2026 04:00 UTC).
-`main.ts` copies `game/` and `screenshots/` into the output directory and
-writes the entry dossier.
+This game is an entry for the make.fun bounty
+["Make the best spot the difference game"](https://make.fun/bounty/best-spot-the-difference-game-20261215-0400).
+Entry is free, with $100 USDC paid across 50 places, and it ends 16 Dec 2026
+at 04:00 UTC. The `main.ts` file copies `game/` and `screenshots/` into the
+output directory and writes the entry dossier.

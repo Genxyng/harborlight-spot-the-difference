@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Harborlight: an offline spot-the-difference game across three hand-drawn harbors.">
-<title>Harborlight — Spot the Difference</title>
+<meta name="description" content="Harborlight is an offline spot-the-difference game across three hand-drawn harbors.">
+<title>Harborlight Spot the Difference</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: Georgia, 'Times New Roman', serif; background: #10222e; color: #f3e9d2;
@@ -35,7 +35,7 @@
   <span>Remaining <b id="remain">7</b></span>
   <span>Time <b id="time">0:00</b></span>
   <span>Mistakes <b id="mistakes">0</b></span>
-  <button id="hintBtn" aria-label="Show a hint for one unfound difference">Hint (H)</button>
+  <button id="hintBtn" aria-label="Show a hint for one unfound difference">Hint H</button>
   <button id="nextBtn" disabled aria-label="Go to the next harbor level">Next harbor →</button>
 </div>
 <div id="boards">
@@ -43,7 +43,7 @@
   <div class="board"><canvas id="right" width="560" height="420" aria-label="Changed harbor picture"></canvas></div>
 </div>
 <div id="msg">Click a difference on either picture.</div>
-<div class="keys">Keyboard: H = hint · N = next level · R = restart level</div>
+<div class="keys">H for a hint · N for the next level · R to restart</div>
 <script>
 'use strict';
 // ---------- scene model ----------
@@ -197,7 +197,7 @@ function startLevel(idx) {
   levelIdx = idx; found = new Set(); mistakes = 0; seconds = 0; hintAt = null;
   document.getElementById('nextBtn').disabled = true;
   document.getElementById('msg').textContent =
-    LEVELS[idx].name + ' — click a difference on either picture.';
+    LEVELS[idx].name + '. Click a difference on either picture.';
   clearInterval(timer);
   timer = setInterval(() => { seconds++;
     document.getElementById('time').textContent = fmt(seconds); }, 1000);
