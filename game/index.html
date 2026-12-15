@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harborlight — Spot the Difference</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Georgia, 'Times New Roman', serif; background: #10222e; color: #f3e9d2;
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 18px; }
+  h1 { font-size: 34px; letter-spacing: 2px; color: #ffd98a; text-shadow: 0 2px 12px rgba(255,180,60,.35); }
+  .sub { font-style: italic; color: #b9cdd6; margin: 4px 0 14px; font-size: 15px; }
+  #hud { display: flex; gap: 26px; align-items: center; background: #18303f; border: 1px solid #2c4a5c;
+         border-radius: 12px; padding: 10px 22px; font-size: 17px; margin-bottom: 14px; }
+  #hud b { color: #ffd98a; font-size: 20px; }
+  button { font-family: inherit; font-size: 15px; background: #c96f2e; color: #fff7e8; border: none;
+           border-radius: 8px; padding: 8px 16px; cursor: pointer; }
+  button:hover { background: #e07f3a; }
+  button:disabled { background: #5a6a72; cursor: default; }
+  #boards { display: flex; gap: 18px; }
+  .board { position: relative; border: 4px solid #2c4a5c; border-radius: 10px; overflow: hidden;
+           box-shadow: 0 10px 30px rgba(0,0,0,.5); cursor: crosshair; background: #87b5c9; }
+  canvas { display: block; }
+  #msg { margin-top: 14px; font-size: 18px; min-height: 24px; color: #ffe9b8; }
+  .keys { margin-top: 6px; font-size: 13px; color: #8fb0bf; }
+</style>
+</head>
+<body>
+<h1>HARBORLIGHT</h1>
+<div class="sub">Two harbors, seven quiet changes. Find them all before the light fades.</div>
+<div id="hud">
+  <span>Level <b id="level">1</b></span>
+  <span>Found <b id="found">0</b> / <b id="total">7</b></span>
+  <span>Remaining <b id="remain">7</b></span>
+  <span>Time <b id="time">0:00</b></span>
+  <span>Mistakes <b id="mistakes">0</b></span>
+  <button id="hintBtn">Hint (H)</button>
+  <button id="nextBtn" disabled>Next harbor →</button>
+</div>
+<div id="boards">
+  <div class="board"><canvas id="left" width="560" height="420"></canvas></div>
+  <div class="board"><canvas id="right" width="560" height="420"></canvas></div>
+</div>
+<div id="msg">Click a difference on either picture.</div>
+<div class="keys">Keyboard: H = hint · N = next level · R = restart level</div>
+<script>
+'use strict';
+// ---------- scene model ----------
+// Each level is a harbor scene drawn from primitives. A "difference" mutates
+// one element on the right panel only.
+const W = 560, H = 420;
+const LEVELS = [
+  { name: 'Dawn Harbor', sky: ['#f7c873', '#f2e3b3'], sea: '#3e7d96', sun: [470, 70, 34, '#ffdf8a'],
+    diffs: ['sunSize','boatSail','lampOff','gullMissing','flagColor','crateMissing','windowLit'] },
+  { name: 'Noon Market Pier', sky: ['#8fd0e8', '#dff3f7'], sea: '#2e7fa8', sun: [90, 60, 30, '#fff3b0'],
+    diffs: ['awningStripe','barrelColor','catMissing','signLetter','boatStripe','cloudShape','ropeMissing'] },
+  { name: 'Dusk Lighthouse', sky: ['#5a4a7a', '#e88a5a'], sea: '#274b63', sun: [280, 150, 40, '#ffb26b'],
+    diffs: ['beamOff','starExtra','moonShape','sailColor','lampCount','waveFoam','doorOpen'] },
+];
+let levelIdx = 0, found = new Set(), mistakes = 0, seconds = 0, timer = null, hintAt = null;
+
+const DIFF_SPOTS = { // x, y, radius in scene coords
+  sunSize:[470,70,52], boatSail:[150,300,58], lampOff:[512,238,34], gullMissing:[330,88,40],
+  flagColor:[96,196,36], crateMissing:[408,352,42], windowLit:[238,262,34],
+  awningStripe:[300,214,64], barrelColor:[452,348,40], catMissing:[120,366,38], signLetter:[300,168,52],
+  boatStripe:[150,318,56], cloudShape:[400,74,58], ropeMissing:[512,300,40],
+  beamOff:[486,120,70], starExtra:[120,60,44], moonShape:[90,70,44], sailColor:[150,300,58],
+  lampCount:[512,238,40], waveFoam:[280,384,66], doorOpen:[238,300,40],
+};
+
+function drawScene(ctx, level, variant) {
+  const d = id => variant === 'right' && level.diffs.includes(id);
+  // sky
+  const g = ctx.createLinearGradient(0, 0, 0, 300);
+  g.addColorStop(0, level.sky[0]); g.addColorStop(1, level.sky[1]);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, 300);
+  // sun / moon
+  const [sx, sy, sr, sc] = level.sun;
+  ctx.fillStyle = sc; ctx.beginPath();
+  ctx.arc(sx, sy, d('sunSize') ? sr * 0.62 : sr, 0, 7); ctx.fill();
+  if (levelIdx === 2) { // dusk extras
+    ctx.fillStyle = '#f5eeda'; ctx.beginPath(); ctx.arc(90, 70, 22, 0, 7); ctx.fill();
+    if (d('moonShape')) { ctx.fillStyle = level.sky[0]; ctx.beginPath(); ctx.arc(102, 62, 19, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#fff';
+    const stars = [[160,40],[210,80],[330,36],[60,140],[420,50]];
+    if (d('starExtra')) stars.push([120,60]);
+    for (const [x,y] of stars) { ctx.beginPath(); ctx.arc(x,y,2.4,0,7); ctx.fill(); }
+  }
+  // clouds
+  ctx.fillStyle = 'rgba(255,255,255,.92)';
+  const cloud = (x, y, s) => { for (const [dx,dy,r] of [[0,0,26],[26,4,20],[-26,5,18],[8,-10,18]]) {
+    ctx.beginPath(); ctx.arc(x+dx*s, y+dy*s, r*s, 0, 7); ctx.fill(); } };
+  cloud(150, 66, 1); cloud(400, 74, d('cloudShape') ? 0.55 : 1);
+  // gulls
+  ctx.strokeStyle = '#33505e'; ctx.lineWidth = 2.4;
+  const gull = (x, y) => { ctx.beginPath(); ctx.arc(x-9, y, 9, 3.4, 5.9); ctx.stroke();
+                           ctx.beginPath(); ctx.arc(x+9, y, 9, 3.4, 5.9); ctx.stroke(); };
+  gull(250, 110); if (!d('gullMissing')) gull(330, 88); gull(382, 128);
+  // distant hills + lighthouse
+  ctx.fillStyle = '#5d7d84'; ctx.beginPath();
+  ctx.moveTo(0, 300); ctx.quadraticCurveTo(140, 226, 300, 292); ctx.quadraticCurveTo(440, 240, W, 296);
+  ctx.lineTo(W, 300); ctx.closePath(); ctx.fill();
+  // lighthouse (right)
+  ctx.fillStyle = '#e8e2d2'; ctx.fillRect(474, 150, 34, 150);
+  ctx.fillStyle = '#c44b3a'; ctx.fillRect(474, 178, 34, 22); ctx.fillRect(474, 228, 34, 22);
+  ctx.fillStyle = '#333'; ctx.fillRect(468, 132, 46, 20);
+  const lampOn = !d('lampOff') && !d('beamOff');
+  ctx.fillStyle = lampOn ? '#ffe27a' : '#6b6b5e'; ctx.beginPath(); ctx.arc(491, 142, 9, 0, 7); ctx.fill();
+  if (lampOn && levelIdx === 2) { ctx.fillStyle = 'rgba(255,226,122,.28)'; ctx.beginPath();
+    ctx.moveTo(491, 142); ctx.lineTo(300, 96); ctx.lineTo(300, 190); ctx.closePath(); ctx.fill(); }
+  // sea
+  ctx.fillStyle = level.sea; ctx.fillRect(0, 300, W, 120);
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 9; i++) { const y = 316 + i * 12, off = (i % 2) * 34;
+    if (d('waveFoam') && i > 5) continue;
+    ctx.beginPath(); for (let x = -20; x < W; x += 68) ctx.arc(x + off, y, 17, 3.3, 6.1); ctx.stroke(); }
+  // pier
+  ctx.fillStyle = '#7a5a3c'; ctx.fillRect(0, 352, W, 16);
+  ctx.fillStyle = '#64482e'; for (let x = 18; x < W; x += 72) ctx.fillRect(x, 368, 12, 52);
+  // house / market stall (center-left)
+  ctx.fillStyle = '#e6d7b8'; ctx.fillRect(196, 238, 92, 116);
+  ctx.fillStyle = '#a8542f'; ctx.beginPath(); ctx.moveTo(186, 240); ctx.lineTo(242, 196); ctx.lineTo(298, 240); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = d('doorOpen') ? '#2c1c10' : '#6e4a2a'; ctx.fillRect(228, 292, 28, 62);
+  ctx.fillStyle = d('windowLit') ? '#ffe27a' : '#9fc4d4'; ctx.fillRect(206, 256, 22, 22); ctx.fillRect(258, 256, 22, 22);
+  ctx.strokeStyle = '#6e4a2a'; ctx.strokeRect(206, 256, 22, 22); ctx.strokeRect(258, 256, 22, 22);
+  // awning + sign
+  for (let i = 0; i < 6; i++) { ctx.fillStyle = (i % 2 === 0) !== d('awningStripe') ? '#c44b3a' : '#f3e9d2';
+    ctx.fillRect(196 + i * 16, 238, 16, 12); }
+  ctx.fillStyle = '#fff7e8'; ctx.fillRect(262, 152, 76, 30);
+  ctx.fillStyle = '#33505e'; ctx.font = 'bold 19px Georgia'; ctx.textAlign = 'center';
+  ctx.fillText(d('signLetter') ? 'F1SH' : 'FISH', 300, 174);
+  // flag pole (left)
+  ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(96, 352); ctx.lineTo(96, 188); ctx.stroke();
+  ctx.fillStyle = d('flagColor') ? '#2e7fa8' : '#c44b3a';
+  ctx.beginPath(); ctx.moveTo(96, 190); ctx.lineTo(140, 202); ctx.lineTo(96, 216); ctx.closePath(); ctx.fill();
+  // boat
+  ctx.fillStyle = '#8a5a34'; ctx.beginPath();
+  ctx.moveTo(84, 330); ctx.lineTo(222, 330); ctx.lineTo(198, 356); ctx.lineTo(106, 356); ctx.closePath(); ctx.fill();
+  if (!d('boatStripe')) { ctx.fillStyle = '#ffd98a'; ctx.fillRect(92, 336, 122, 6); }
+  ctx.strokeStyle = '#4a3826'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(152, 330); ctx.lineTo(152, 238); ctx.stroke();
+  if (!d('boatSail')) { ctx.fillStyle = d('sailColor') ? '#7ab5a0' : '#f7efdb'; ctx.beginPath();
+    ctx.moveTo(156, 244); ctx.lineTo(156, 322); ctx.lineTo(208, 322); ctx.closePath(); ctx.fill(); }
+  // crates, barrel, cat, rope, lamps
+  if (!d('crateMissing')) { ctx.fillStyle = '#a97c4a'; ctx.fillRect(384, 322, 34, 30); ctx.fillRect(396, 296, 30, 28);
+    ctx.strokeStyle = '#7a5a3c'; ctx.strokeRect(384, 322, 34, 30); ctx.strokeRect(396, 296, 30, 28); }
+  ctx.fillStyle = d('barrelColor') ? '#3e7d96' : '#8a5a34';
+  ctx.beginPath(); ctx.ellipse(452, 336, 17, 20, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#5d4023'; ctx.beginPath(); ctx.ellipse(452, 336, 17, 7, 0, 0, 7); ctx.stroke();
+  if (!d('catMissing')) { ctx.fillStyle = '#2e2a26';
+    ctx.beginPath(); ctx.ellipse(120, 374, 17, 10, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(136, 364, 8, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(130, 358); ctx.lineTo(128, 348); ctx.lineTo(136, 355); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(140, 357); ctx.lineTo(144, 348); ctx.lineTo(146, 357); ctx.closePath(); ctx.fill(); }
+  if (!d('ropeMissing')) { ctx.strokeStyle = '#c9a86a'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(512, 300, 15, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.arc(512, 300, 9, 0, 7); ctx.stroke(); }
+  // pier lamps
+  const lampXs = d('lampCount') ? [512] : [512, 40];
+  for (const x of lampXs) { ctx.strokeStyle = '#333'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(x, 352); ctx.lineTo(x, 252); ctx.stroke();
+    ctx.fillStyle = d('lampOff') ? '#6b6b5e' : '#ffe27a';
+    ctx.beginPath(); ctx.arc(x, 244, 10, 0, 7); ctx.fill(); }
+}
+
+function render() {
+  const level = LEVELS[levelIdx];
+  for (const [id, variant] of [['left','left'],['right','right']]) {
+    const ctx = document.getElementById(id).getContext('2d');
+    drawScene(ctx, level, variant);
+    for (const diffId of found) { const [x, y, r] = DIFF_SPOTS[diffId];
+      ctx.strokeStyle = '#ff4757'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(x, y, r * 0.72, 0, 7); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(x, y, r * 0.72 + 3.4, 0, 7); ctx.stroke(); }
+    if (hintAt && performance.now() - hintAt.t < 1400) { const [x, y] = DIFF_SPOTS[hintAt.id];
+      const p = 26 + 12 * Math.sin(performance.now() / 130);
+      ctx.strokeStyle = '#ffd32a'; ctx.lineWidth = 4; ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.arc(x, y, p, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+  }
+  document.getElementById('level').textContent = levelIdx + 1;
+  document.getElementById('found').textContent = found.size;
+  document.getElementById('total').textContent = level.diffs.length;
+  document.getElementById('remain').textContent = level.diffs.length - found.size;
+  document.getElementById('mistakes').textContent = mistakes;
+}
+let audio = null;
+function beep(freq, dur = 0.14, type = 'sine') {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = type; o.frequency.value = freq; g.gain.setValueAtTime(0.14, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+    o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + dur); } catch (e) {}
+}
+function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+function startLevel(idx) {
+  levelIdx = idx; found = new Set(); mistakes = 0; seconds = 0; hintAt = null;
+  document.getElementById('nextBtn').disabled = true;
+  document.getElementById('msg').textContent =
+    LEVELS[idx].name + ' — click a difference on either picture.';
+  clearInterval(timer);
+  timer = setInterval(() => { seconds++;
+    document.getElementById('time').textContent = fmt(seconds); }, 1000);
+  document.getElementById('time').textContent = '0:00';
+  render();
+}
+function onClick(ev) {
+  const rect = ev.target.getBoundingClientRect();
+  const x = (ev.clientX - rect.left) * W / rect.width;
+  const y = (ev.clientY - rect.top) * H / rect.height;
+  const level = LEVELS[levelIdx];
+  for (const id of level.diffs) { if (found.has(id)) continue;
+    const [dx, dy, r] = DIFF_SPOTS[id];
+    if (Math.hypot(x - dx, y - dy) <= r) {
+      found.add(id); beep(880); setTimeout(() => beep(1320), 90);
+      document.getElementById('msg').textContent =
+        found.size === level.diffs.length
+          ? 'All ' + level.diffs.length + ' found in ' + fmt(seconds) + ' with ' + mistakes + ' mistakes. Harbor clear!'
+          : 'Found one. ' + (level.diffs.length - found.size) + ' remaining.';
+      if (found.size === level.diffs.length) {
+        clearInterval(timer);
+        document.getElementById('nextBtn').disabled = levelIdx >= LEVELS.length - 1;
+        if (levelIdx >= LEVELS.length - 1)
+          document.getElementById('msg').textContent += ' You finished every harbor. Press R to play again.';
+      }
+      render(); return;
+    } }
+  mistakes++; beep(180, 0.18, 'triangle');
+  document.getElementById('msg').textContent = 'Nothing changed there. Keep looking.';
+  render();
+}
+function hint() {
+  const left = LEVELS[levelIdx].diffs.filter(id => !found.has(id));
+  if (!left.length) return;
+  hintAt = { id: left[0], t: performance.now() }; beep(660);
+  const tick = () => { render(); if (performance.now() - hintAt.t < 1400) requestAnimationFrame(tick); };
+  tick();
+}
+for (const id of ['left', 'right']) document.getElementById(id).addEventListener('click', onClick);
+document.getElementById('hintBtn').addEventListener('click', hint);
+document.getElementById('nextBtn').addEventListener('click', () => startLevel(levelIdx + 1));
+addEventListener('keydown', e => {
+  if (e.key === 'h' || e.key === 'H') hint();
+  if ((e.key === 'n' || e.key === 'N') && !document.getElementById('nextBtn').disabled) startLevel(levelIdx + 1);
+  if (e.key === 'r' || e.key === 'R') startLevel(levelIdx);
+});
+// demo state for screenshots: ?demo=1 pre-finds three differences
+const params = new URLSearchParams(location.search);
+startLevel(Math.min(LEVELS.length - 1, Math.max(0, +(params.get('level') || 1) - 1)));
+if (params.get('demo')) {
+  const diffs = LEVELS[levelIdx].diffs;
+  found = new Set(diffs.slice(0, 3)); seconds = 47; mistakes = 1;
+  document.getElementById('time').textContent = fmt(seconds);
+  document.getElementById('msg').textContent = 'Found one. ' + (diffs.length - 3) + ' remaining.';
+  render();
+}
+</script>
+</body>
+</html>
